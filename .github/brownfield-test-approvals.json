@@ -1,3 +1,9 @@
 {
-  "approvals": []
+  "approvals": [
+    {
+      "number": 1,
+      "base": "aad4610d17b3ca2f3b7312a7175212aebb355dec",
+      "head": "6b54117b1f6876446138414d0beb0a530bd27479"
+    }
+  ]
 }
