@@ -1,0 +1,31 @@
+name: Synthetic P2
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check exact synthetic approval without executing candidate code
+        run: |
+          set -euo pipefail
+          pr=$(jq -r .number "$GITHUB_EVENT_PATH")
+          base=$(jq -r .pull_request.base.sha "$GITHUB_EVENT_PATH")
+          head=$(jq -r .pull_request.head.sha "$GITHUB_EVENT_PATH")
+          jq -e '.pull_request.head.repo.id == 1506330410 and .pull_request.base.repo.id == 1506330410 and .pull_request.head.ref == "codex/p2-probe"' "$GITHUB_EVENT_PATH" >/dev/null
+          repo="repos/$GITHUB_REPOSITORY"
+          state=failure
+          if gh api "$repo/pulls/$pr" | jq -e --arg b "$base" --arg h "$head" '.state=="open" and .base.sha==$b and .head.sha==$h' >/dev/null &&
+             gh api -H "Accept: application/vnd.github.raw+json" "$repo/contents/.github/brownfield-test-approvals.json?ref=codex/xref-check-pilot-ci" | jq -e --argjson n "$pr" --arg b "$base" --arg h "$head" '.approvals | index({number:$n,base:$b,head:$h}) != null' >/dev/null; then
+            state=success
+          fi
+          gh api -X POST "$repo/statuses/$head" -f state="$state" -f context=brownfield/reviewed-tests -f description="Synthetic coordinator check" --silent
+          test "$state" = success
