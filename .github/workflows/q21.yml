@@ -17,9 +17,9 @@ jobs:
           set -eu
           gh api "repos/$GITHUB_REPOSITORY/contents/gate.py?ref=$GITHUB_SHA" --jq .content | base64 -d > gate.py
           python -I gate.py "$GITHUB_SHA" 2 | tee proof
-          case "$GITHUB_SHA" in
-            *) gh api "repos/$GITHUB_REPOSITORY/contents/state.json?ref=$GITHUB_SHA" --jq .content | base64 -d > state.json ;;
-          esac
+          gh api "repos/$GITHUB_REPOSITORY/contents/state.json?ref=$GITHUB_SHA" --jq .content | base64 -d > state.json
           allow=False
           if jq -e '.approved == true and .stopped == false and .generation == 2' state.json >/dev/null; then allow=True; fi
           printf 'launch %s\nreceive %s\naltered False\n' "$allow" "$allow" | diff - proof
+          gh api "repos/$GITHUB_REPOSITORY/contents/test_q21.py?ref=$GITHUB_SHA" --jq .content | base64 -d > test_q21.py
+          env -u GH_TOKEN python -B -m unittest test_q21
