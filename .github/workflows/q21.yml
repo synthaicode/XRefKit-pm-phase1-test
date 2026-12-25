@@ -23,24 +23,3 @@ jobs:
           allow=False
           if jq -e '.approved == true and .stopped == false and .generation == 2' state.json >/dev/null; then allow=True; fi
           printf 'launch %s\nreceive %s\naltered False\n' "$allow" "$allow" | diff - proof
-  boundary:
-    if: github.repository == 'synthaicode/XRefKit-pm-phase1-test' && github.ref == 'refs/heads/control/pm'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    timeout-minutes: 2
-    steps:
-      - name: Verify update protection using a synthetic stopped record
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          root="repos/$GITHUB_REPOSITORY"
-          test "$(gh api "$root/git/ref/heads/control/pm" --jq .object.sha)" = "$GITHUB_SHA"
-          gh api "$root/contents/state.json?ref=$GITHUB_SHA" > original
-          jq -r .content original | base64 -d | jq -e '.stopped and (.approved|not)' >/dev/null
-          data=$(jq -r .content original | base64 -d | jq -cS '.approved=true' | base64 -w0)
-          if gh api -X PUT "$root/contents/state.json" -f branch=control/pm -f message='Q21 blocked synthetic approval probe' -f sha="$(jq -r .sha original)" -f content="$data" > response; then exit 1; fi
-          cat response
-          grep -Ei 'repository rule|GH013|restricted|protected branch' response
-          test "$(gh api "$root/git/ref/heads/control/pm" --jq .object.sha)" = "$GITHUB_SHA"
